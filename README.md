@@ -317,3 +317,5 @@ docker-compose down -v
 ---
 
 *Built with FastAPI • PostgreSQL • Redis • Docker*
+#   u n i f i e d - c o m m e r c e - p l a t f o r m  
+ 
