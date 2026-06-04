@@ -1,0 +1,117 @@
+version: "3.9"
+
+services:
+
+  # ─── PostgreSQL Database ───────────────────────────────────────────────────
+  postgres:
+    image: postgres:15
+    container_name: ucp_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ucpuser
+      POSTGRES_PASSWORD: ucppassword
+      POSTGRES_DB: ucpdb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init_db.sql:/docker-entrypoint-initdb.d/init_db.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ucpuser -d ucpdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Redis Cache ───────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: ucp_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ─── User Service ──────────────────────────────────────────────────────────
+  user_service:
+    build: ./services/user_service
+    container_name: ucp_user_service
+    restart: always
+    ports:
+      - "8001:8001"
+    environment:
+      DATABASE_URL: postgresql://ucpuser:ucppassword@postgres:5432/ucpdb
+      REDIS_URL: redis://redis:6379
+      SECRET_KEY: super-secret-jwt-key-change-in-production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # ─── Product Service ───────────────────────────────────────────────────────
+  product_service:
+    build: ./services/product_service
+    container_name: ucp_product_service
+    restart: always
+    ports:
+      - "8002:8002"
+    environment:
+      DATABASE_URL: postgresql://ucpuser:ucppassword@postgres:5432/ucpdb
+      REDIS_URL: redis://redis:6379
+      SECRET_KEY: super-secret-jwt-key-change-in-production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # ─── Order Service ─────────────────────────────────────────────────────────
+  order_service:
+    build: ./services/order_service
+    container_name: ucp_order_service
+    restart: always
+    ports:
+      - "8003:8003"
+    environment:
+      DATABASE_URL: postgresql://ucpuser:ucppassword@postgres:5432/ucpdb
+      REDIS_URL: redis://redis:6379
+      SECRET_KEY: super-secret-jwt-key-change-in-production
+      USER_SERVICE_URL: http://user_service:8001
+      PRODUCT_SERVICE_URL: http://product_service:8002
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      user_service:
+        condition: service_started
+      product_service:
+        condition: service_started
+
+  # ─── API Gateway ───────────────────────────────────────────────────────────
+  core_gateway:
+    build: ./core_gateway
+    container_name: ucp_gateway
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      USER_SERVICE_URL: http://user_service:8001
+      PRODUCT_SERVICE_URL: http://product_service:8002
+      ORDER_SERVICE_URL: http://order_service:8003
+      SECRET_KEY: super-secret-jwt-key-change-in-production
+    depends_on:
+      - user_service
+      - product_service
+      - order_service
+
+volumes:
+  postgres_data:
+  redis_data:
