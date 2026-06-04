@@ -84,3 +84,7 @@ async def gateway(path: str, request: Request):
 @app.get("/health")
 def health():
     return {"status": "gateway running", "services": list(ROUTES.keys())}
+
+@app.get("/health")
+def health():
+    return {"status": "healthy"}

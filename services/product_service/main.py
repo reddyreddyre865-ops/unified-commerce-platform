@@ -381,3 +381,7 @@ def add_review(
 @app.get("/health")
 def health():
     return {"service": "product_service", "status": "ok"}
+
+@app.get("/health")
+def health():
+    return {"status": "healthy"}

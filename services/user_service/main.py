@@ -294,3 +294,7 @@ def list_users(
 @app.get("/health")
 def health():
     return {"service": "user_service", "status": "ok"}
+
+@app.get("/health")
+def health():
+    return {"status": "healthy"}

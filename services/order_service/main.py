@@ -514,3 +514,7 @@ def mark_read(notif_id: int, user: dict = Depends(get_current_user), db: Session
 @app.get("/health")
 def health():
     return {"service": "order_service", "status": "ok"}
+
+@app.get("/health")
+def health():
+    return {"status": "healthy"}
